@@ -1,11 +1,11 @@
 import { Router } from "express";
 
-import { getHealth, getReady, getVersion } from "../controllers/system.controller.js";
+import { getHealth, getReady, getVersion } from "../controllers/ops.controller.js";
 
-export default function systemRoutes({ pingDb } = {}) {
+// ops port: health, readiness, release identity
+export default function opsRoutes({ pingDb } = {}) {
   const router = Router();
 
-  // health / ready / version
   router.get("/health", getHealth);
   router.get("/ready", (req, res) => getReady(req, res, pingDb));
   router.get("/version", getVersion);

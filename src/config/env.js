@@ -11,6 +11,7 @@ function readDbPassword() {
 // env vars, with defaults for local run
 export const env = {
   port: Number(process.env.PORT || 8000),
+  internalPort: Number(process.env.INTERNAL_PORT || 8001),
   appName: process.env.APP_NAME || "secure-container-deployment",
   appVersion: process.env.APP_VERSION || "dev",
   appEnv: process.env.APP_ENV || "local",

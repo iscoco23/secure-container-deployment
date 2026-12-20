@@ -21,10 +21,13 @@ services:
     container_name: nodejs-app
     expose:
       - "8000"
+      - "8001"
     environment:
       APP_NAME: ${APP_NAME:-secure-container-deployment}
       APP_VERSION: ${APP_VERSION:-1.0.0}
       APP_ENV: ${APP_ENV:-production}
+      PORT: 8000
+      INTERNAL_PORT: 8001
       DB_HOST: postgres
       DB_PORT: 5432
       DB_USER: ${DB_USER:-app}
@@ -46,7 +49,7 @@ services:
           "CMD",
           "node",
           "-e",
-          "fetch('http://127.0.0.1:8000/health').then((r)=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+          "fetch('http://127.0.0.1:8001/health').then((r)=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
         ]
       interval: 30s
       timeout: 3s
