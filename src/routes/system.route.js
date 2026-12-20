@@ -2,11 +2,13 @@ import { Router } from "express";
 
 import { getHealth, getReady, getVersion } from "../controllers/system.controller.js";
 
-const systemRoutes = Router();
+export default function systemRoutes({ pingDb } = {}) {
+  const router = Router();
 
-// health / ready / version
-systemRoutes.get("/health", getHealth);
-systemRoutes.get("/ready", getReady);
-systemRoutes.get("/version", getVersion);
+  // health / ready / version
+  router.get("/health", getHealth);
+  router.get("/ready", (req, res) => getReady(req, res, pingDb));
+  router.get("/version", getVersion);
 
-export default systemRoutes;
+  return router;
+}

@@ -3,5 +3,10 @@ npm-debug.log
 .git
 .gitignore
 .env
+.env.*
+secrets
 tests
 coverage
+compose.yaml
+.env.example
+proxy

@@ -3,5 +3,9 @@ coverage/
 .env
 .env.*
 !.env.example
+secrets/*
+!secrets/*.example
+proxy/certs/*
+!proxy/certs/.gitkeep
 npm-debug.log*
 .DS_Store
