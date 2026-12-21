@@ -1,23 +1,50 @@
 import { readFileSync } from "node:fs";
 
-function readDbPassword() {
-  if (process.env.DB_PASSWORD_FILE) {
-    return readFileSync(process.env.DB_PASSWORD_FILE, "utf8").trim();
+function required(name) {
+  const value = process.env[name]?.trim();
+  if (!value) {
+    throw new Error(`Missing required env: ${name}`);
   }
 
-  return process.env.DB_PASSWORD || "app";
+  return value;
 }
 
-// env vars, with defaults for local run
-export const env = {
-  port: Number(process.env.PORT || 8000),
-  internalPort: Number(process.env.INTERNAL_PORT || 8001),
-  appName: process.env.APP_NAME || "secure-container-deployment",
-  appVersion: process.env.APP_VERSION || "dev",
-  appEnv: process.env.APP_ENV || "local",
-  dbHost: process.env.DB_HOST || "127.0.0.1",
-  dbPort: Number(process.env.DB_PORT || 5432),
-  dbUser: process.env.DB_USER || "app",
-  dbPassword: readDbPassword(),
-  dbName: process.env.DB_NAME || "appdb",
-};
+function requiredPort(name) {
+  const value = Number(required(name));
+  if (!Number.isInteger(value) || value < 1 || value > 65535) {
+    throw new Error(`Invalid ${name}`);
+  }
+
+  return value;
+}
+
+function readDbPassword() {
+  if (process.env.DB_PASSWORD_FILE) {
+    const password = readFileSync(process.env.DB_PASSWORD_FILE, "utf8").trim();
+    if (!password) {
+      throw new Error("DB_PASSWORD_FILE is empty");
+    }
+
+    return password;
+  }
+
+  return required("DB_PASSWORD");
+}
+
+export function loadEnv() {
+  return {
+    port: requiredPort("PORT"),
+    internalPort: requiredPort("INTERNAL_PORT"),
+    appName: required("APP_NAME"),
+    appVersion: required("APP_VERSION"),
+    appEnv: required("APP_ENV"),
+    dbHost: required("DB_HOST"),
+    dbPort: requiredPort("DB_PORT"),
+    dbUser: required("DB_USER"),
+    dbPassword: readDbPassword(),
+    dbName: required("DB_NAME"),
+  };
+}
+
+// required config must be present; do not invent defaults
+export const env = loadEnv();

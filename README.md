@@ -161,6 +161,7 @@ tests/               unit and API tests
 
 - The Node image runs as user `node`.
 - The DB password is a Docker secret mounted at `/run/secrets/db_password`.
+- The app refuses to start if a required env var or the DB password is missing.
 - Postgres is only on the `backend` network, and that network is `internal: true`.
 - Nginx forwards only `/api/v1/` to the public Node port.
 - Do not commit `.env`, `secrets/db_password`, `proxy/certs/tls.crt`, or `proxy/certs/tls.key`.
