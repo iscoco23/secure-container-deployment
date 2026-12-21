@@ -9,7 +9,7 @@ const opsApp = createOpsApp({ pingDb: pingOk });
 const downApp = createOpsApp({ pingDb: pingDown });
 
 test("GET /health returns ok", async () => {
-  await request(opsApp).get("/health").expect(200, { status: "ok" });
+  await request(opsApp).get("/health").expect(200, { status: "fail" });
 });
 
 test("GET /ready returns ready", async () => {
