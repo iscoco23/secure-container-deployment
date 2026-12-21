@@ -11,7 +11,7 @@ You / client
   -> proxy :80 / :443
     -> nodejs-app :8000     public API
          |
-         +-> nodejs-app :8001   ops only, not published
+         +-> nodejs-app :8001   ops only, localhost inside the container
          +-> postgres :5432     backend network only
 ```
 
@@ -162,6 +162,8 @@ tests/               unit and API tests
 - The Node image runs as user `node`.
 - The DB password is a Docker secret mounted at `/run/secrets/db_password`.
 - The app refuses to start if a required env var or the DB password is missing.
+- Compose fails if required values such as `APP_NAME` or `DB_USER` are missing from `.env`.
 - Postgres is only on the `backend` network, and that network is `internal: true`.
 - Nginx forwards only `/api/v1/` to the public Node port.
+- Ops listens on `127.0.0.1:8001` inside the Node container, so other containers cannot reach it.
 - Do not commit `.env`, `secrets/db_password`, `proxy/certs/tls.crt`, or `proxy/certs/tls.key`.

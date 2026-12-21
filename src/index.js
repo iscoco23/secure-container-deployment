@@ -6,7 +6,8 @@ const apiServer = createApiApp().listen(env.port, "0.0.0.0", () => {
   console.log(`api listening on ${env.port}`);
 });
 
-const opsServer = createOpsApp().listen(env.internalPort, "0.0.0.0", () => {
+// ops stays on localhost so other containers cannot reach 8001
+const opsServer = createOpsApp().listen(env.internalPort, "127.0.0.1", () => {
   console.log(`ops listening on ${env.internalPort}`);
 });
 

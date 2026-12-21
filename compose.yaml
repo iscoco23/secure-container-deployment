@@ -17,22 +17,22 @@ services:
 
   nodejs-app:
     build: .
-    image: nodejs-app:${APP_VERSION:-1.0.0}
+    image: nodejs-app:${APP_VERSION:?APP_VERSION is required}
     container_name: nodejs-app
     expose:
       - "8000"
       - "8001"
     environment:
-      APP_NAME: ${APP_NAME:-secure-container-deployment}
-      APP_VERSION: ${APP_VERSION:-1.0.0}
-      APP_ENV: ${APP_ENV:-production}
+      APP_NAME: ${APP_NAME:?APP_NAME is required}
+      APP_VERSION: ${APP_VERSION:?APP_VERSION is required}
+      APP_ENV: ${APP_ENV:?APP_ENV is required}
       PORT: 8000
       INTERNAL_PORT: 8001
       DB_HOST: postgres
       DB_PORT: 5432
-      DB_USER: ${DB_USER:-app}
+      DB_USER: ${DB_USER:?DB_USER is required}
       DB_PASSWORD_FILE: /run/secrets/db_password
-      DB_NAME: ${DB_NAME:-appdb}
+      DB_NAME: ${DB_NAME:?DB_NAME is required}
     secrets:
       - db_password
     depends_on:
@@ -60,9 +60,9 @@ services:
     image: postgres:16-alpine
     container_name: postgresdb
     environment:
-      POSTGRES_USER: ${DB_USER:-app}
+      POSTGRES_USER: ${DB_USER:?DB_USER is required}
       POSTGRES_PASSWORD_FILE: /run/secrets/db_password
-      POSTGRES_DB: ${DB_NAME:-appdb}
+      POSTGRES_DB: ${DB_NAME:?DB_NAME is required}
     secrets:
       - db_password
     volumes:
@@ -71,7 +71,7 @@ services:
       - backend
     restart: unless-stopped
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-app} -d ${DB_NAME:-appdb}"]
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:?DB_USER is required} -d ${DB_NAME:?DB_NAME is required}"]
       interval: 10s
       timeout: 5s
       retries: 5
