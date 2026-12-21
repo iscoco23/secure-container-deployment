@@ -9,3 +9,4 @@ proxy/certs/*
 !proxy/certs/.gitkeep
 npm-debug.log*
 .DS_Store
+note.md

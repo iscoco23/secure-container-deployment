@@ -1,0 +1,166 @@
+# secure-container-deployment
+
+A containerized Node.js application demonstrating secure deployment practices using Docker, Docker Compose, Nginx Reverse Proxy, and PostgreSQL. Future enhancements include container vulnerability scanning, CI/CD automation, and secure AWS image publishing.
+
+The public entry is an Nginx reverse proxy. Customer traffic can reach only `/api/v1/*`. Ops routes stay on an unpublished internal port.
+
+## Architecture
+
+```text
+You / client
+  -> proxy :80 / :443
+    -> nodejs-app :8000     public API
+         |
+         +-> nodejs-app :8001   ops only, not published
+         +-> postgres :5432     backend network only
+```
+
+| Service | Role | Published? |
+|---|---|---|
+| `proxy` | Nginx reverse proxy, TLS, path allowlist | yes, `80` and `443` |
+| `nodejs-app` | Express API + ops listeners | no |
+| `postgresdb` | Postgres 16 | no |
+
+| Port | Surface | Routes |
+|---|---|---|
+| `8000` | public API | `GET /api/v1/services` |
+| `8001` | ops | `GET /health`, `GET /ready`, `GET /version` |
+
+`/health` means the process is up.  
+`/ready` means Postgres answered `SELECT 1`.  
+`/version` returns app name, version, and environment.
+
+## Requirements
+
+- Docker Desktop
+- Node.js 20+, only if you want to run tests on the host
+
+## First-time setup
+
+Create local files that must not be committed:
+
+```bash
+cp .env.example .env                                           # copy non-secret app settings
+cp secrets/db_password.example secrets/db_password             # copy the secret template
+```
+
+Edit `secrets/db_password` and put a real local password in that file. Do not put the password in `.env` or `compose.yaml`.
+
+Create a local self-signed TLS certificate for Nginx:
+
+```bash
+openssl req -x509 -nodes -days 365 -newkey rsa:2048 \
+  -keyout proxy/certs/tls.key \
+  -out proxy/certs/tls.crt \
+  -subj "/CN=localhost"
+# -x509: self-signed cert
+# -nodes: do not encrypt the private key
+# -days 365: valid for 365 days
+# -newkey rsa:2048: create a new 2048-bit RSA key
+# -keyout / -out: key and cert output paths
+# -subj: certificate subject, here localhost
+```
+
+## Start
+
+```bash
+docker compose up --build -d   # --build: rebuild images; -d: run in background
+docker compose ps              # show this project's containers
+```
+
+`--build` rebuilds the Node image. Use it after changing `Dockerfile`, `src/`, or `package.json`.
+
+Port or Compose-only changes do not need an image rebuild:
+
+```bash
+docker compose up -d           # -d: background; reuse existing images
+```
+
+If you change the database password after Postgres has already initialized, recreate the volume:
+
+```bash
+docker compose down -v                 # -v: delete named volumes, including Postgres data
+docker compose up --build -d           # --build: rebuild; -d: background
+```
+
+## Check the running stack
+
+Public API, from the host:
+
+```bash
+curl http://127.0.0.1/api/v1/services
+curl -k https://127.0.0.1/api/v1/services            # -k: allow the local self-signed cert
+```
+
+These public paths should return `404`:
+
+```bash
+curl -i http://127.0.0.1/health                      # -i: include response headers
+curl -i http://127.0.0.1/ready
+curl -i http://127.0.0.1/version
+```
+
+Ops routes are not published. Check them inside the Node container:
+
+```bash
+docker compose exec nodejs-app wget -qO- http://127.0.0.1:8001/health    # -q: quiet; -O-: print body
+docker compose exec nodejs-app wget -qO- http://127.0.0.1:8001/ready
+docker compose exec nodejs-app wget -qO- http://127.0.0.1:8001/version
+```
+
+Useful status commands:
+
+```bash
+docker compose ps                      # containers in this project
+docker compose ls                      # running Compose projects
+docker compose logs -f nodejs-app      # -f: follow new log lines
+```
+
+## Tests
+
+```bash
+npm install   # install dependencies
+npm test      # run tests in tests/
+```
+
+`npm test` runs Node’s built-in test runner over `tests/`.
+
+- `tests/unit/` checks controller functions with fake `req` / `res`
+- `tests/api/` checks HTTP routes with Supertest
+- `/ready` tests use a fake `pingDb`, so they do not need Postgres
+
+## Stop
+
+```bash
+docker compose down            # remove containers and networks; keep Postgres volume
+```
+
+`docker compose down` removes containers and networks. It keeps the Postgres volume.
+
+To also delete database data:
+
+```bash
+docker compose down -v         # -v: also delete named volumes
+```
+
+## Project layout
+
+```text
+src/                 Node app
+  routes/api.route.js
+  routes/ops.route.js
+  controllers/
+  config/db.js       shared Postgres pool
+proxy/nginx.conf     public allowlist
+compose.yaml         proxy, app, Postgres, networks, secrets
+Dockerfile           multi-stage Node image, non-root user
+tests/               unit and API tests
+```
+
+## Security notes
+
+- The Node image runs as user `node`.
+- The DB password is a Docker secret mounted at `/run/secrets/db_password`.
+- Postgres is only on the `backend` network, and that network is `internal: true`.
+- Nginx forwards only `/api/v1/` to the public Node port.
+- Do not commit `.env`, `secrets/db_password`, `proxy/certs/tls.crt`, or `proxy/certs/tls.key`.
