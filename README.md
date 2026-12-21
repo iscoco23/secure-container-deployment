@@ -1,6 +1,6 @@
 # secure-container-deployment
 
-A containerized Node.js application demonstrating secure deployment practices using Docker, Docker Compose, Nginx Reverse Proxy, and PostgreSQL. Future enhancements include container vulnerability scanning, CI/CD automation, and secure AWS image publishing.
+A containerized Node.js application demonstrating secure deployment practices using Docker, Docker Compose, Nginx Reverse Proxy, and PostgreSQL. GitHub Actions runs the test suite on push and pull request. Future enhancements include container vulnerability scanning and secure AWS image publishing.
 
 The public entry is an Nginx reverse proxy. Customer traffic can reach only `/api/v1/*`. Ops routes stay on an unpublished internal port.
 
@@ -129,6 +129,8 @@ npm test      # run tests in tests/
 - `tests/api/` checks HTTP routes with Supertest
 - `/ready` tests use a fake `pingDb`, so they do not need Postgres
 
+GitHub Actions runs the same `npm test` command on push to `main` or `ci/github-actions`, and on pull requests.
+
 ## Stop
 
 ```bash
@@ -155,6 +157,7 @@ proxy/nginx.conf     public allowlist
 compose.yaml         proxy, app, Postgres, networks, secrets
 Dockerfile           multi-stage Node image, non-root user
 tests/               unit and API tests
+.github/workflows/   GitHub Actions CI
 ```
 
 ## Security notes
