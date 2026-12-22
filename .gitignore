@@ -10,3 +10,4 @@ proxy/certs/*
 npm-debug.log*
 .DS_Store
 note.md
+trivy-*.txt
