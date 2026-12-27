@@ -1,0 +1,61 @@
+name: Container scan
+
+on:
+  push:
+    branches: [main, ci/image-scan]
+  schedule:
+    # Mondays 03:00 UTC
+    - cron: '0 3 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  security-events: write
+
+jobs:
+  image-scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Prepare Compose env
+        run: cp .env.example .env
+      - name: Install Trivy
+        uses: aquasecurity/setup-trivy@v0.3.1
+        with:
+          version: v0.77.0
+      - name: Build Compose images
+        run: docker compose build --pull
+      - name: Scan Compose images
+        run: |
+          mkdir -p trivy-sarif
+          docker compose config --images | while IFS= read -r image; do
+            [ -n "$image" ] || continue
+            name=$(printf '%s' "$image" | tr '/:@' '---')
+            trivy image \
+              --severity HIGH,CRITICAL \
+              --ignore-unfixed \
+              --ignorefile trivy/.trivyignore \
+              --exit-code 0 \
+              --format sarif \
+              --output "trivy-sarif/${name}.sarif" \
+              "$image"
+          done
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+
+          for path in sorted(Path("trivy-sarif").glob("*.sarif")):
+              data = json.loads(path.read_text())
+              findings = []
+              for run in data.get("runs", []):
+                  run["automationDetails"] = {"id": f"trivy-{path.stem}/"}
+                  findings.extend(run.get("results", []))
+              path.write_text(json.dumps(data))
+              print(f"{path.stem}: {len(findings)} HIGH/CRITICAL finding(s)")
+              for finding in findings:
+                  print(f"  {finding.get('level', '?')}: {finding.get('ruleId', '?')}")
+          PY
+      - name: Upload results to Security tab
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: trivy-sarif

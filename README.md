@@ -1,6 +1,6 @@
 # secure-container-deployment
 
-A containerized Node.js application demonstrating secure deployment practices using Docker, Docker Compose, Nginx Reverse Proxy, and PostgreSQL. GitHub Actions runs the test suite on push and pull request. Future enhancements include container vulnerability scanning and secure AWS image publishing.
+A containerized Node.js application demonstrating secure deployment practices using Docker, Docker Compose, Nginx Reverse Proxy, and PostgreSQL. GitHub Actions runs the test suite on push and pull request. A container scan workflow builds the Compose images, scans each image with Trivy, and uploads HIGH and CRITICAL findings to the Security tab. Future enhancements include secure AWS image publishing.
 
 The public entry is an Nginx reverse proxy. Customer traffic can reach only `/api/v1/*`. Ops routes stay on an unpublished internal port.
 
@@ -68,7 +68,7 @@ docker compose up --build -d   # --build: rebuild images; -d: run in background
 docker compose ps              # show this project's containers
 ```
 
-`--build` rebuilds the Node image. Use it after changing `Dockerfile`, `src/`, or `package.json`.
+`--build` rebuilds the Node, Nginx, and Postgres images. Use it after changing a `Dockerfile`, `src/`, or `package.json`.
 
 Port or Compose-only changes do not need an image rebuild:
 
@@ -129,7 +129,7 @@ npm test      # run tests in tests/
 - `tests/api/` checks HTTP routes with Supertest
 - `/ready` tests use a fake `pingDb`, so they do not need Postgres
 
-GitHub Actions runs the same `npm test` command on push to `main` or `ci/github-actions`, and on pull requests.
+GitHub Actions runs the same `npm test` command on push to `main` or `ci/image-scan`, and on pull requests. Image vulnerability scanning runs on push to `main` or `ci/image-scan`, on a weekly schedule, and on manual start. It is not a pull-request gate. That job copies `.env.example` to `.env`, runs `docker compose build --pull`, scans every image from `docker compose config --images` with Trivy, and uploads HIGH and CRITICAL findings to the Security tab without failing CI. The Postgres scan ignores `CVE-2025-68121` in `trivy/.trivyignore` because that `gosu` finding is not reachable here.
 
 ## Stop
 
@@ -148,21 +148,27 @@ docker compose down -v         # -v: also delete named volumes
 ## Project layout
 
 ```text
-src/                 Node app
+src/                   Node app
   routes/api.route.js
   routes/ops.route.js
   controllers/
-  config/db.js       shared Postgres pool
-proxy/nginx.conf     public allowlist
-compose.yaml         proxy, app, Postgres, networks, secrets
-Dockerfile           multi-stage Node image, non-root user
-tests/               unit and API tests
-.github/workflows/   GitHub Actions CI
+  config/db.js         shared Postgres pool
+proxy/Dockerfile       Nginx image with Alpine package upgrades
+proxy/nginx.conf       public allowlist
+postgres/Dockerfile    Postgres image with Alpine package upgrades
+compose.yaml           proxy, app, Postgres, networks, secrets
+Dockerfile             multi-stage Node image, non-root user
+trivy/.trivyignore     ignored unreachable gosu CRITICAL finding
+tests/                 unit and API tests
+.github/workflows/     app CI and weekly container scan
 ```
 
 ## Security notes
 
 - The Node image runs as user `node`.
+- Node, Nginx, and Postgres images run `apk upgrade --no-cache` so Alpine security packages can move ahead of the official image rebuild.
+- The container scan workflow copies `.env.example` to `.env`, builds the Compose images, scans every image from `docker compose config --images`, and uploads HIGH and CRITICAL findings to the Security tab. The scan does not fail CI.
+- `trivy/.trivyignore` ignores `CVE-2025-68121` in the Postgres `gosu` binary. `apk` cannot patch that Go binary.
 - The DB password is a Docker secret mounted at `/run/secrets/db_password`.
 - The app refuses to start if a required env var or the DB password is missing.
 - Compose fails if required values such as `APP_NAME` or `DB_USER` are missing from `.env`.

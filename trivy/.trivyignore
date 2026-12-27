@@ -1,0 +1,7 @@
+# CVE-2025-68121 is reported because the official Postgres image ships
+# gosu built with Go 1.24.6. Trivy flags the embedded crypto/tls stdlib.
+# gosu only drops privileges when the container starts and does not open
+# TLS connections, so this CRITICAL finding is not reachable here.
+# apk upgrade cannot replace that Go binary. HIGH gosu findings stay
+# visible in the weekly ops scan.
+CVE-2025-68121

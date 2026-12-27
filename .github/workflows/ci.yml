@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, ci/github-actions]
+    branches: [main, ci/image-scan]
   pull_request:
 
 permissions:

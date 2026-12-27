@@ -11,3 +11,5 @@ npm-debug.log*
 .DS_Store
 note.md
 trivy-*.txt
+trivy-sarif/
+local-test/
