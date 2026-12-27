@@ -129,7 +129,7 @@ npm test      # run tests in tests/
 - `tests/api/` checks HTTP routes with Supertest
 - `/ready` tests use a fake `pingDb`, so they do not need Postgres
 
-GitHub Actions runs the same `npm test` command on push to `main` or `ci/image-scan`, and on pull requests. Image vulnerability scanning runs on push to `main` or `ci/image-scan`, on a weekly schedule, and on manual start. It is not a pull-request gate. That job copies `.env.example` to `.env`, runs `docker compose build --pull`, scans every image from `docker compose config --images` with Trivy, and uploads HIGH and CRITICAL findings to the Security tab without failing CI. The Postgres scan ignores `CVE-2025-68121` in `trivy/.trivyignore` because that `gosu` finding is not reachable here.
+GitHub Actions runs the same `npm test` command on push to `main` or `ci/image-scan`, and on pull requests. Image vulnerability scanning runs on push to `main` or `ci/image-scan`, on a weekly schedule, and on manual start. It is not a pull-request gate. That job copies `.env.example` to `.env`, runs `docker compose build --pull`, scans every image from `docker compose config --images` with Trivy, and uploads HIGH and CRITICAL findings to the Security tab without failing CI. The Postgres scan ignores `CVE-2025-68121` in `.trivyignore` because that `gosu` finding is not reachable here.
 
 ## Stop
 
@@ -158,7 +158,7 @@ proxy/nginx.conf       public allowlist
 postgres/Dockerfile    Postgres image with Alpine package upgrades
 compose.yaml           proxy, app, Postgres, networks, secrets
 Dockerfile             multi-stage Node image, non-root user
-trivy/.trivyignore     ignored unreachable gosu CRITICAL finding
+.trivyignore           ignored unreachable gosu CRITICAL finding
 tests/                 unit and API tests
 .github/workflows/     app CI and weekly container scan
 ```
@@ -168,7 +168,7 @@ tests/                 unit and API tests
 - The Node image runs as user `node`.
 - Node, Nginx, and Postgres images run `apk upgrade --no-cache` so Alpine security packages can move ahead of the official image rebuild.
 - The container scan workflow copies `.env.example` to `.env`, builds the Compose images, scans every image from `docker compose config --images`, and uploads HIGH and CRITICAL findings to the Security tab. The scan does not fail CI.
-- `trivy/.trivyignore` ignores `CVE-2025-68121` in the Postgres `gosu` binary. `apk` cannot patch that Go binary.
+- `.trivyignore` ignores `CVE-2025-68121` in the Postgres `gosu` binary. `apk` cannot patch that Go binary.
 - The DB password is a Docker secret mounted at `/run/secrets/db_password`.
 - The app refuses to start if a required env var or the DB password is missing.
 - Compose fails if required values such as `APP_NAME` or `DB_USER` are missing from `.env`.

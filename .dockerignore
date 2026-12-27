@@ -10,4 +10,3 @@ coverage
 compose.yaml
 .env.example
 proxy
-trivy

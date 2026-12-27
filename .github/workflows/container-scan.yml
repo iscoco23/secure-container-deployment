@@ -34,7 +34,7 @@ jobs:
             trivy image \
               --severity HIGH,CRITICAL \
               --ignore-unfixed \
-              --ignorefile trivy/.trivyignore \
+              --ignorefile .trivyignore \
               --exit-code 0 \
               --format sarif \
               --output "trivy-sarif/${name}.sarif" \
