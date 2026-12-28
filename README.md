@@ -1,6 +1,6 @@
 # secure-container-deployment
 
-A containerized Node.js application demonstrating secure deployment practices using Docker, Docker Compose, Nginx Reverse Proxy, and PostgreSQL. GitHub Actions runs the test suite on push and pull request. A container scan workflow builds the Compose images, scans each image with Trivy, and uploads HIGH and CRITICAL findings to the Security tab. Future enhancements include secure AWS image publishing.
+A containerized Node.js application demonstrating secure deployment practices using Docker, Docker Compose, Nginx Reverse Proxy, and PostgreSQL. GitHub Actions runs the test suite on push and pull request. A separate container scan builds the Compose images, scans each image with Trivy, and uploads HIGH and CRITICAL findings to the Security tab. Future enhancements include secure AWS image publishing.
 
 The public entry is an Nginx reverse proxy. Customer traffic can reach only `/api/v1/*`. Ops routes stay on an unpublished internal port.
 
@@ -34,6 +34,7 @@ You / client
 
 - Docker Desktop
 - Node.js 20+, only if you want to run tests on the host
+- Trivy, only if you want to scan images on this machine
 
 ## First-time setup
 
@@ -129,7 +130,44 @@ npm test      # run tests in tests/
 - `tests/api/` checks HTTP routes with Supertest
 - `/ready` tests use a fake `pingDb`, so they do not need Postgres
 
-GitHub Actions runs the same `npm test` command on push to `main` or `ci/image-scan`, and on pull requests. Image vulnerability scanning runs on push to `main` or `ci/image-scan`, on a weekly schedule, and on manual start. It is not a pull-request gate. That job copies `.env.example` to `.env`, runs `docker compose build --pull`, scans every image from `docker compose config --images` with Trivy, and uploads HIGH and CRITICAL findings to the Security tab without failing CI. The Postgres scan ignores `CVE-2025-68121` in `.trivyignore` because that `gosu` finding is not reachable here.
+GitHub Actions runs the same `npm test` command on push to `main` or `ci/image-scan`, and on pull requests.
+
+## Container scan
+
+Image scanning is an ops check. `.github/workflows/container-scan.yml` records HIGH and CRITICAL findings and leaves the workflow green when findings exist. Pull requests run tests only.
+
+The scan runs on push to `main` or `ci/image-scan`, every Monday at 03:00 UTC, and when started manually. The scheduled run starts after this workflow is on the default branch.
+
+The job:
+
+1. Copies `.env.example` to `.env` so Compose can resolve required values
+2. Builds the Compose images with `docker compose build --pull`
+3. Scans every image listed by `docker compose config --images`
+4. Uploads SARIF results to the Security tab
+
+Trivy reports fixed HIGH and CRITICAL findings only. `.trivyignore` ignores `CVE-2025-68121` in the Postgres `gosu` binary. That CRITICAL finding is not reachable here, and `apk upgrade` cannot replace the Go binary. Other HIGH `gosu` findings stay visible.
+
+SARIF files are created on the runner and uploaded. They are gitignored and are not kept as workflow artifacts.
+
+Sign in with write access to view the results:
+
+- Open the **Container scan** workflow, then the **Scan Compose images** step, for the per-image finding count
+- Open **Security and quality** → **Code scanning** for the uploaded alerts
+- The alerts page starts on the default branch `main`. Filter by `ci/image-scan` to see this branch
+
+Local scan, after the first-time setup files exist:
+
+```bash
+docker compose build --pull
+docker compose config --images
+trivy image \
+  --severity HIGH,CRITICAL \
+  --ignore-unfixed \
+  --ignorefile .trivyignore \
+  nginx-proxy:local
+```
+
+Repeat the `trivy image` command for `nodejs-app:1.0.0` and `postgres-app:local`. Use the image names printed by `docker compose config --images` if `APP_VERSION` is not `1.0.0`.
 
 ## Stop
 
@@ -160,14 +198,15 @@ compose.yaml           proxy, app, Postgres, networks, secrets
 Dockerfile             multi-stage Node image, non-root user
 .trivyignore           ignored unreachable gosu CRITICAL finding
 tests/                 unit and API tests
-.github/workflows/     app CI and weekly container scan
+.github/workflows/     app CI (`ci.yml`) and container scan (`container-scan.yml`)
 ```
 
 ## Security notes
 
 - The Node image runs as user `node`.
+- The Node runtime image removes unused `npm`, `npx`, and Corepack.
 - Node, Nginx, and Postgres images run `apk upgrade --no-cache` so Alpine security packages can move ahead of the official image rebuild.
-- The container scan workflow copies `.env.example` to `.env`, builds the Compose images, scans every image from `docker compose config --images`, and uploads HIGH and CRITICAL findings to the Security tab. The scan does not fail CI.
+- The container scan records HIGH and CRITICAL findings in the Security tab. See [Container scan](#container-scan).
 - `.trivyignore` ignores `CVE-2025-68121` in the Postgres `gosu` binary. `apk` cannot patch that Go binary.
 - The DB password is a Docker secret mounted at `/run/secrets/db_password`.
 - The app refuses to start if a required env var or the DB password is missing.
